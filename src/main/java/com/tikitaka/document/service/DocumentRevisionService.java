@@ -233,7 +233,11 @@ public class DocumentRevisionService {
             SpaceMember member = memberRepository.findBySpaceIdAndUserIdAndStatusAndRemovedAtIsNull(
                     revision.getDocument().getSpace().getId(), user.getId(), SpaceMemberStatus.APPROVED)
                     .orElseThrow(() -> new BusinessException(DocumentErrorCode.REVISION_ACCESS_DENIED));
-            if (member.getRole() != SpaceMemberRole.PROFESSOR) {
+            boolean manager = member.getRole() == SpaceMemberRole.PROFESSOR
+                    || (member.getRole() == SpaceMemberRole.ASSISTANT
+                    && permissionRepository.existsBySpaceMemberIdAndPermission(
+                            member.getId(), PermissionType.LECTURE_MATERIAL_MANAGE));
+            if (!manager) {
                 throw new BusinessException(DocumentErrorCode.REVISION_ACCESS_DENIED);
             }
         }

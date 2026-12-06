@@ -22,9 +22,11 @@ import com.tikitaka.question.entity.Question;
 import com.tikitaka.question.exception.QuestionErrorCode;
 import com.tikitaka.question.repository.AnswerRepository;
 import com.tikitaka.question.repository.QuestionRepository;
+import com.tikitaka.space.entity.PermissionType;
 import com.tikitaka.space.entity.SpaceMember;
 import com.tikitaka.space.entity.SpaceMemberRole;
 import com.tikitaka.space.entity.SpaceMemberStatus;
+import com.tikitaka.space.repository.SpaceMemberPermissionRepository;
 import com.tikitaka.space.repository.SpaceMemberRepository;
 import com.tikitaka.user.entity.User;
 
@@ -69,6 +71,9 @@ public class VoiceAnswerService {
     private final SpaceMemberRepository
             spaceMemberRepository;
 
+    private final SpaceMemberPermissionRepository
+            permissionRepository;
+
     private final AnswerAiClient
             answerAiClient;
 
@@ -93,7 +98,7 @@ public class VoiceAnswerService {
                 file
         );
 
-        validateProfessorAccess(
+        validateManagerAccess(
                 questionId,
                 user.getId()
         );
@@ -150,7 +155,7 @@ public class VoiceAnswerService {
         );
     }
 
-    private void validateProfessorAccess(
+    private void validateManagerAccess(
             UUID questionId,
             UUID userId
     ) {
@@ -164,7 +169,7 @@ public class VoiceAnswerService {
                                             questionId
                                     );
 
-                            requireProfessor(
+                            requireManager(
                                     question
                                             .getDocument()
                                             .getSpace()
@@ -189,7 +194,7 @@ public class VoiceAnswerService {
                 );
 
         SpaceMember member =
-                requireProfessor(
+                requireManager(
                         question
                                 .getDocument()
                                 .getSpace()
@@ -253,7 +258,7 @@ public class VoiceAnswerService {
                 );
     }
 
-    private SpaceMember requireProfessor(
+    private SpaceMember requireManager(
             UUID spaceId,
             UUID userId
     ) {
@@ -273,8 +278,16 @@ public class VoiceAnswerService {
                                         )
                         );
 
-        if (member.getRole()
-                != SpaceMemberRole.PROFESSOR) {
+        boolean manager =
+                member.getRole() == SpaceMemberRole.PROFESSOR
+                        || (member.getRole() == SpaceMemberRole.ASSISTANT
+                        && permissionRepository
+                        .existsBySpaceMemberIdAndPermission(
+                                member.getId(),
+                                PermissionType.QUESTION_MANAGE
+                        ));
+
+        if (!manager) {
 
             throw new BusinessException(
                     QuestionErrorCode
