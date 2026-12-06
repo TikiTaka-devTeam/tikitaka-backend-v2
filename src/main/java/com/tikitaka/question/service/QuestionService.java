@@ -540,7 +540,7 @@ public class QuestionService {
         Question question =
                 getQuestion(id);
 
-        requireProfessor(
+        requireManager(
                 question.getDocument()
                         .getSpace()
                         .getId(),
@@ -647,8 +647,7 @@ public class QuestionService {
         if (!answer.getAuthor()
                 .getId()
                 .equals(user.getId())
-                && member.getRole()
-                != SpaceMemberRole.PROFESSOR) {
+                && !isQuestionManager(member)) {
 
             fail(QuestionErrorCode.AUTHOR_ONLY);
         }
@@ -761,8 +760,7 @@ public class QuestionService {
         if (!comment.getAuthor()
                 .getId()
                 .equals(user.getId())
-                && member.getRole()
-                != SpaceMemberRole.PROFESSOR) {
+                && !isQuestionManager(member)) {
 
             fail(QuestionErrorCode.AUTHOR_ONLY);
         }
@@ -1542,21 +1540,13 @@ public class QuestionService {
         }
     }
 
-    private void requireProfessor(
-            UUID spaceId,
-            User user
-    ) {
-        if (requireMember(
-                spaceId,
-                user
-        ).getRole()
-                != SpaceMemberRole.PROFESSOR) {
-
-            fail(
-                    QuestionErrorCode
-                            .QUESTION_MANAGE_FORBIDDEN
-            );
-        }
+    private boolean isQuestionManager(SpaceMember member) {
+        return member.getRole() == SpaceMemberRole.PROFESSOR
+                || (member.getRole() == SpaceMemberRole.ASSISTANT
+                && permissions.existsBySpaceMemberIdAndPermission(
+                        member.getId(),
+                        PermissionType.QUESTION_MANAGE
+                ));
     }
 
     private Question getQuestion(
